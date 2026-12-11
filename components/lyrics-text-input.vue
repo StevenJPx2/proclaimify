@@ -9,26 +9,24 @@ const encodedLyrics = defineModel<EncodedLyrics>({
 const lyrics = ref("");
 
 const hasManuallyChangedChordFormat = ref(false);
+const hasManuallyChangedScale = ref(false);
 const fromChordFormat = ref<ChordLyricFormat>(chordTypesTuple[0].format);
 
 function guessSongScale(encoded = encodedLyrics.value ?? []) {
-  scale.value = guessScale(makeScaleState(encoded));
+  hasManuallyChangedScale.value = false;
+  scale.value = guessScale(encoded);
 }
 
-watchDebounced(
-  [lyrics, fromChordFormat] as const,
-  ([val, chordFormat], [oldVal]) => {
-    const encoded = chordFormat.encodeLyrics(val.split("\n"));
-    encodedLyrics.value = encoded;
+watch([lyrics, fromChordFormat] as const, ([val, chordFormat]) => {
+  const encoded = chordFormat.encodeLyrics(val.split("\n"));
+  encodedLyrics.value = encoded;
 
-    if (hasManuallyChangedChordFormat.value) return;
-
+  if (!hasManuallyChangedChordFormat.value) {
     fromChordFormat.value = chordTypesObj[detectChordFormat(val)];
+  }
 
-    if (oldVal?.trim() === "" && val.trim() !== "") guessSongScale(encoded);
-  },
-  { debounce: 50 },
-);
+  if (!hasManuallyChangedScale.value) guessSongScale(encoded);
+});
 </script>
 
 <template>
@@ -38,7 +36,13 @@ watchDebounced(
         :ui="{ container: 'flex items-center' }"
         label="original scale"
       >
-        <u-input class="w-20" type="text" id="scale" v-model="scale" />
+        <u-input
+          class="w-20"
+          type="text"
+          id="scale"
+          v-model="scale"
+          @update:model-value="hasManuallyChangedScale = true"
+        />
         <u-button
           icon="heroicons:sparkles-solid"
           variant="ghost"
