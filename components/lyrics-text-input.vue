@@ -7,38 +7,25 @@ const encodedLyrics = defineModel<EncodedLyrics>({
 });
 
 const lyrics = ref("");
-const isGuessingScale = ref(false);
 
 const hasManuallyChangedChordFormat = ref(false);
 const fromChordFormat = ref<ChordLyricFormat>(chordTypesTuple[0].format);
 
-const guessScale = useDebounceFn(
-  async () => {
-    scale.value = await $fetch<string>("/api/guess-scale", {
-      method: "post",
-      onRequest() {
-        isGuessingScale.value = true;
-      },
-      onResponse() {
-        isGuessingScale.value = false;
-      },
-        body: makeScaleState(encodedLyrics.value ?? []),
-    });
-  },
-
-  1000,
-);
+function guessSongScale(encoded = encodedLyrics.value ?? []) {
+  scale.value = guessScale(makeScaleState(encoded));
+}
 
 watchDebounced(
   [lyrics, fromChordFormat] as const,
   ([val, chordFormat], [oldVal]) => {
-    encodedLyrics.value = chordFormat.encodeLyrics(val.split("\n"));
+    const encoded = chordFormat.encodeLyrics(val.split("\n"));
+    encodedLyrics.value = encoded;
 
     if (hasManuallyChangedChordFormat.value) return;
 
     fromChordFormat.value = chordTypesObj[detectChordFormat(val)];
 
-    if (oldVal?.trim() === "" && val.trim() !== "") guessScale();
+    if (oldVal?.trim() === "" && val.trim() !== "") guessSongScale(encoded);
   },
   { debounce: 50 },
 );
@@ -55,11 +42,8 @@ watchDebounced(
         <u-button
           icon="heroicons:sparkles-solid"
           variant="ghost"
-          @click="guessScale"
+          @click="guessSongScale()"
           class="ml-2"
-          :class="{
-            'animate-pulse': isGuessingScale,
-          }"
         />
       </u-form-field>
 

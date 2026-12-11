@@ -1,4 +1,5 @@
 import { songSectionRegex } from "../constants";
+import { chordTokens } from "../functions/chords";
 import type { ChordLyricFormat, EncodedLyrics } from "./types";
 
 export default <ChordLyricFormat>{
@@ -6,21 +7,7 @@ export default <ChordLyricFormat>{
     const encodedLyrics: EncodedLyrics = [];
     const lastLyricPos = () => encodedLyrics.length - 1;
 
-    const testLineForChords = (line: string) => {
-      const chordSectionRegex = new RegExp("\\s*?" + chordRegex + "\\s*", "g");
-      const prospectiveChords = line.match(chordSectionRegex);
-
-      const splitLines = line.split(/\s+/).filter((line) => line !== "");
-
-      if (
-        !prospectiveChords ||
-        splitLines.length !== prospectiveChords.length
-      ) {
-        return null;
-      }
-
-      return prospectiveChords;
-    };
+    const testLineForChords = chordTokens;
 
     for (let lineNumber = 0; lineNumber < lyrics.length; lineNumber++) {
       const line = lyrics[lineNumber];

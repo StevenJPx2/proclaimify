@@ -22,7 +22,7 @@ const changedLyrics = computed(() => {
 
         if (isNumbers.value) {
           chord = chord.replaceAll(
-            new RegExp(notePattern, "g"),
+            /[A-G][b#]?/g,
             (note) =>
               chordNumbering.value[note]?.toString() ??
               transposeChord(note, count.value),

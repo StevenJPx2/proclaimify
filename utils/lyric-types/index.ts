@@ -1,3 +1,4 @@
+import { isChord } from "../functions/chords";
 import type { Tuple } from "../types";
 import insetChords from "./inset-chords";
 
@@ -7,7 +8,6 @@ import type { ChordFormat, ChordLyricFormat } from "./types";
 export function detectChordFormat(song: string): ChordFormat {
   // Regular expression to extract text within square brackets
   const bracketPattern = /\[.*?\]/g;
-  const regex = new RegExp(chordRegex);
   let match;
 
   while ((match = bracketPattern.exec(song)) !== null) {
@@ -17,9 +17,8 @@ export function detectChordFormat(song: string): ChordFormat {
     // Split the text inside brackets into potential chords and lyrics parts
     const parts = textInsideBrackets.split(/\s+?/);
 
-    // Check each part with the chordRegex
     for (const part of parts) {
-      if (regex.test(part)) {
+      if (isChord(part)) {
         // If any part is a chord, it's likely an inset pattern
         return "Inset";
       }
