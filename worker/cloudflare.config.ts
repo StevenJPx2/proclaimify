@@ -7,6 +7,7 @@ export default defineConfig({
     name: "proclaimify",
     compatibilityDate: "2026-10-06",
     domains: ["proclaimify.stevenjohn.co"],
+    previewUrls: true,
     assets: {
       notFoundHandling: "404-page",
     },
