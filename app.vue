@@ -32,20 +32,17 @@ const song = ref<SongInfo>({ title: "", artist: "" });
           :items="[
             { label: 'Converted Lyrics', slot: 'converted' },
             { label: 'Lower Thirds', slot: 'lower' },
-            { label: 'Proclaim', slot: 'proclaim' },
           ]"
         >
           <template #converted>
-            <converted-lyrics :encoded-lyrics="encodedLyrics" :scale="scale" />
+            <converted-lyrics
+              :encoded-lyrics="encodedLyrics"
+              :scale="scale"
+              :song="song"
+            />
           </template>
           <template #lower>
             <lower-thirds :encoded-lyrics="encodedLyrics" :scale="scale" />
-          </template>
-          <template #proclaim>
-            <proclaim-song
-              :encoded-lyrics="encodedLyrics"
-              v-model:song="song"
-            />
           </template>
         </u-tabs>
       </section>
