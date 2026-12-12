@@ -23,16 +23,26 @@ function importSong({ chart }: { chart: string }) {
   lyrics.value = chart;
 }
 
-watch([lyrics, fromChordFormat] as const, ([val, chordFormat]) => {
-  const encoded = chordFormat.encodeLyrics(val.split("\n"));
-  encodedLyrics.value = encoded;
+// Numbered charts have no key of their own: the scale is the key to write them out in.
+const isNumbered = computed(() => hasNumberChords(lyrics.value));
 
-  if (!hasManuallyChangedChordFormat.value) {
-    fromChordFormat.value = chordTypesObj[detectChordFormat(val)];
-  }
+watch(
+  [lyrics, fromChordFormat, () => isNumbered.value && scale.value] as const,
+  ([val, chordFormat]) => {
+    if (isNumbered.value && !scale.value) scale.value = "C";
+    const text = isNumbered.value ? lettersFromNumbers(val, scale.value) : val;
 
-  if (!hasManuallyChangedScale.value) guessSongScale(encoded);
-});
+    const encoded = chordFormat.encodeLyrics(text.split("\n"));
+    encodedLyrics.value = encoded;
+
+    if (!hasManuallyChangedChordFormat.value) {
+      fromChordFormat.value = chordTypesObj[detectChordFormat(text)];
+    }
+
+    if (!isNumbered.value && !hasManuallyChangedScale.value)
+      guessSongScale(encoded);
+  },
+);
 </script>
 
 <template>
@@ -42,7 +52,7 @@ watch([lyrics, fromChordFormat] as const, ([val, chordFormat]) => {
     <div class="flex gap-5 mb-4">
       <u-form-field
         :ui="{ container: 'flex items-center' }"
-        label="original scale"
+        :label="isNumbered ? 'play numbers in' : 'original scale'"
       >
         <u-input
           class="w-20"
@@ -52,6 +62,7 @@ watch([lyrics, fromChordFormat] as const, ([val, chordFormat]) => {
           @update:model-value="hasManuallyChangedScale = true"
         />
         <u-button
+          v-if="!isNumbered"
           icon="heroicons:sparkles-solid"
           variant="ghost"
           @click="guessSongScale()"

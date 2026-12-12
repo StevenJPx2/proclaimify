@@ -58,7 +58,7 @@ const degreeNames = [
 ];
 
 /** The tonic of the major key a scale is numbered from; a minor scale counts from its relative major. */
-function majorTonic(scale: string) {
+export function majorTonic(scale: string) {
   const match = scale.trim().match(/^([A-Ga-g][b#]?)(m(?!aj)|min)?/);
   if (!match) return null;
   const tonic = match[1][0].toUpperCase() + match[1].slice(1);
