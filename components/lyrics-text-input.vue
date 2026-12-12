@@ -5,6 +5,7 @@ const scale = defineModel<string>("scale", {
 const encodedLyrics = defineModel<EncodedLyrics>({
   required: true,
 });
+const song = defineModel<SongInfo>("song", { required: true });
 
 const lyrics = ref("");
 
@@ -15,6 +16,13 @@ const fromChordFormat = ref<ChordLyricFormat>(chordTypesTuple[0].format);
 function guessSongScale(encoded = encodedLyrics.value ?? []) {
   hasManuallyChangedScale.value = false;
   scale.value = guessScale(encoded);
+}
+
+function importSong({ title, artist, chart }: SongInfo & { chart: string }) {
+  song.value = { title, artist };
+  hasManuallyChangedChordFormat.value = false;
+  hasManuallyChangedScale.value = false;
+  lyrics.value = chart;
 }
 
 watch([lyrics, fromChordFormat] as const, ([val, chordFormat]) => {
@@ -31,6 +39,8 @@ watch([lyrics, fromChordFormat] as const, ([val, chordFormat]) => {
 
 <template>
   <div class="h-full flex flex-col">
+    <song-search @import="importSong" />
+
     <div class="flex gap-5 mb-4">
       <u-form-field
         :ui="{ container: 'flex items-center' }"
