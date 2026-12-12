@@ -3,6 +3,8 @@ import { isChord } from "./chords";
 const junk = /[\u200b-\u200f\u2060\ufeff]/g;
 const heading =
   /^\s*[\[(]?\s*(intro|verse|pre-?chorus|chorus|bridge|tag|outro|interlude|instrumental|ending|refrain|turnaround|vamp)\b[^\]\n]{0,20}[\])]?:?\s*$/i;
+/** Notes about playing it, like "No Capo" or "Capo on 2", rather than words to sing. */
+const note = /\b(capo|tuning|tuned|key of|transpose[ds]?)\b|^\s*key\s*:/i;
 const inline = /\[([A-G][^\]\s]{0,8})\]/g;
 
 function isChordLine(line: string) {
@@ -57,7 +59,8 @@ export function extractChart(pageText: string) {
   const lyricLine = (line = "") =>
     line.trim().split(/\s+/).length >= 2 &&
     !isChordLine(line) &&
-    !heading.test(line);
+    !heading.test(line) &&
+    !note.test(line);
   // A stack of lone chords is a list (A–Z index, chord legend), not chords over words.
   const lone = (line = "") => isChordLine(line) && !line.trim().includes(" ");
   /** The line the chords on line i are over, skipping one blank line. */
@@ -70,13 +73,15 @@ export function extractChart(pageText: string) {
   const first = lines.findIndex((_, i) => i >= start && i <= end && sung(i));
   if (first < 0) return null;
   start = first;
+  // Take in the headings and instrumental chord rows (an intro) just before the first sung line.
   while (
-    start > best.start - 3 &&
     start > 0 &&
     (heading.test(lines[start - 1]) ||
-      (!lines[start - 1].trim() && heading.test(lines[start - 2] ?? "")))
+      !lines[start - 1].trim() ||
+      (isChordLine(lines[start - 1]) && !lone(lines[start - 1])))
   )
     start--;
+  while (!lines[start].trim()) start++;
   if (sung(end)) end = below(end);
   while (
     end > start &&

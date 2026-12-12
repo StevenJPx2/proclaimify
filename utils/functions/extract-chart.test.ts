@@ -51,6 +51,26 @@ describe("extractChart", () => {
     );
   });
 
+  it("leaves out capo notes but keeps the intro", () => {
+    const page = [
+      "With Capo at 4th:",
+      "C  C  G  G  D  D  Em  D",
+      "No Capo",
+      "",
+      "INTRO",
+      "E  E  B  B  F#  F#  G#m  F#",
+      "",
+      "VERSE 1",
+      "            E",
+      "You are here",
+      "                   B",
+      "Moving in our midst",
+      "             F#",
+      "I worship you",
+    ].join("\n");
+    expect(extractChart(page)).toBe(page.split("\n").slice(4).join("\n"));
+  });
+
   it("finds inline chords", () => {
     const page =
       "Menu\n[G]Amazing [C]grace how [G]sweet the sound\nThat [G]saved a [D]wretch like me\n[G]I once was [C]lost\nFooter";
