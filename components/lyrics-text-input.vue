@@ -5,7 +5,6 @@ const scale = defineModel<string>("scale", {
 const encodedLyrics = defineModel<EncodedLyrics>({
   required: true,
 });
-const song = defineModel<SongInfo>("song", { required: true });
 
 const lyrics = ref("");
 
@@ -18,8 +17,7 @@ function guessSongScale(encoded = encodedLyrics.value ?? []) {
   scale.value = guessScale(encoded);
 }
 
-function importSong({ title, artist, chart }: SongInfo & { chart: string }) {
-  song.value = { title, artist };
+function importSong({ chart }: { chart: string }) {
   hasManuallyChangedChordFormat.value = false;
   hasManuallyChangedScale.value = false;
   lyrics.value = chart;

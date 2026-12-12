@@ -2,7 +2,6 @@
 import type { EncodedLyrics } from "./utils";
 const scale = ref<string>("");
 const encodedLyrics = ref<EncodedLyrics>([]);
-const song = ref<SongInfo>({ title: "", artist: "" });
 </script>
 
 <template>
@@ -25,7 +24,6 @@ const song = ref<SongInfo>({ title: "", artist: "" });
           class="lg:row-span-full"
           v-model="encodedLyrics"
           v-model:scale="scale"
-          v-model:song="song"
         />
         <u-tabs
           class="h-full"
@@ -35,11 +33,7 @@ const song = ref<SongInfo>({ title: "", artist: "" });
           ]"
         >
           <template #converted>
-            <converted-lyrics
-              :encoded-lyrics="encodedLyrics"
-              :scale="scale"
-              :song="song"
-            />
+            <converted-lyrics :encoded-lyrics="encodedLyrics" :scale="scale" />
           </template>
           <template #lower>
             <lower-thirds :encoded-lyrics="encodedLyrics" :scale="scale" />

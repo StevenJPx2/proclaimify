@@ -1,19 +1,8 @@
 <script lang="ts" setup>
-const { encodedLyrics, scale, song } = defineProps<{
+const { encodedLyrics, scale } = defineProps<{
   encodedLyrics: EncodedLyrics;
   scale: string;
-  song: SongInfo;
 }>();
-
-function downloadForProclaim() {
-  const text = makeProclaimSong(encodedLyrics, song);
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${song.title || "Song"}.txt`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 const toChordFormat = ref<ChordLyricFormat>(chordTypesTuple[1].format);
 const count = ref(0);
@@ -97,16 +86,6 @@ const transposedScale = computed({
         </template>
         <u-button variant="subtle" @click="isNumbers = !isNumbers">
           {{ isNumbers ? "123" : "ABC" }}
-        </u-button>
-      </u-form-field>
-      <u-form-field label="proclaim">
-        <u-button
-          icon="heroicons:arrow-down-tray-20-solid"
-          variant="subtle"
-          :disabled="!encodedLyrics.length"
-          @click="downloadForProclaim"
-        >
-          Download
         </u-button>
       </u-form-field>
     </template>
