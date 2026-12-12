@@ -1,4 +1,5 @@
 import { extractChart } from "../../utils/functions/extract-chart";
+import { joinChartSyllables } from "../../utils/functions/join-syllables";
 
 interface Env {
   ASSETS: Fetcher;
@@ -106,7 +107,10 @@ export default {
           url.pathname.startsWith("/tab/")
             ? await importUltimateGuitar(url.href)
             : await importPage(env, url.href);
-        return Response.json(song);
+        return Response.json({
+          ...song,
+          chart: joinChartSyllables(song.chart),
+        });
       }
     } catch (error) {
       return Response.json(

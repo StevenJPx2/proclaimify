@@ -1,11 +1,10 @@
 import { songSectionRegex } from "../constants";
-import { joinSyllables } from "./join-syllables";
 
 export function makeLowerThirds(encodedLyrics: EncodedLyrics) {
   let newLyrics = "";
 
   const lyricArray = encodedLyrics.map((line) =>
-    joinSyllables(line.map(({ lyrics }) => lyrics.join("")).join("")),
+    line.map(({ lyrics }) => lyrics.join("")).join(""),
   );
 
   for (let lineNumber = 0; lineNumber < lyricArray.length; lineNumber++) {
