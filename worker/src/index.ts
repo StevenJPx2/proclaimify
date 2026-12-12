@@ -1,4 +1,7 @@
-import { extractChart } from "../../utils/functions/extract-chart";
+import {
+  extractChart,
+  unbracketHeadings,
+} from "../../utils/functions/extract-chart";
 import { joinChartSyllables } from "../../utils/functions/join-syllables";
 
 interface Env {
@@ -109,7 +112,7 @@ export default {
             : await importPage(env, url.href);
         return Response.json({
           ...song,
-          chart: joinChartSyllables(song.chart),
+          chart: unbracketHeadings(joinChartSyllables(song.chart)),
         });
       }
     } catch (error) {

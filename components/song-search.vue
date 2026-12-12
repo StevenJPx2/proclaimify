@@ -43,32 +43,55 @@ async function importSong(url: string) {
   emit("import", song);
 }
 
-async function submit() {
+const isLink = computed(() => /^https?:\/\//.test(query.value.trim()));
+
+async function search(value: string) {
+  const found = await run(() =>
+    api<Result[]>(`/api/search?q=${encodeURIComponent(value)}`),
+  );
+  // A slower, older search shouldn't replace the results for what's typed now.
+  if (found && value === query.value.trim()) results.value = found;
+}
+
+function submit() {
   const value = query.value.trim();
   if (!value) return;
-  if (/^https?:\/\//.test(value)) return importSong(value);
-  results.value =
-    (await run(() =>
-      api<Result[]>(`/api/search?q=${encodeURIComponent(value)}`),
-    )) ?? [];
-  if (!results.value.length)
-    toast.add({ title: "No chords found on Ultimate Guitar" });
+  return isLink.value ? importSong(value) : search(value);
 }
+
+watchDebounced(
+  query,
+  (value) => {
+    value = value.trim();
+    if (isLink.value) return importSong(value);
+    if (value.length < 3) return (results.value = []);
+    search(value);
+  },
+  { debounce: 400 },
+);
 </script>
 
 <template>
   <div class="mb-4">
-    <form class="flex gap-2" @submit.prevent="submit">
+    <form @submit.prevent="submit">
       <u-input
         v-model="query"
-        class="grow"
+        class="w-full"
         icon="heroicons:magnifying-glass-20-solid"
         placeholder="Search Ultimate Guitar or paste a link"
         :loading="loading"
-      />
-      <u-button type="submit" :disabled="loading">
-        {{ /^https?:\/\//.test(query.trim()) ? "Import" : "Search" }}
-      </u-button>
+        :ui="{ trailing: 'pe-1' }"
+      >
+        <template #trailing>
+          <u-button
+            type="submit"
+            size="xs"
+            :disabled="loading || !query.trim()"
+          >
+            {{ isLink ? "Import" : "Search" }}
+          </u-button>
+        </template>
+      </u-input>
     </form>
 
     <ul

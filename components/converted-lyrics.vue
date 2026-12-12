@@ -8,8 +8,6 @@ const toChordFormat = ref<ChordLyricFormat>(chordTypesTuple[1].format);
 const count = ref(0);
 const isNumbers = ref(false);
 
-const chordNumbering = computed(() => getChordNumbering(scale));
-
 const changedLyrics = computed(() => {
   if (!encodedLyrics) return "";
 
@@ -18,20 +16,9 @@ const changedLyrics = computed(() => {
       line.map((val) => {
         if (!val.chord) return val;
 
-        let chord = val.chord;
-
-        if (isNumbers.value) {
-          chord = chord.replaceAll(
-            /[A-G][b#]?/g,
-            (note) =>
-              chordNumbering.value[note]?.toString() ??
-              transposeChord(note, count.value),
-          );
-          if (RegExp(/\d/).test(chord[1]))
-            chord = `${chord[0]}(${chord.slice(1)})`;
-        } else {
-          chord = transposeChord(chord, count.value);
-        }
+        const chord = isNumbers.value
+          ? val.chord.replace(/\S+/g, (token) => numberChord(token, scale))
+          : transposeChord(val.chord, count.value);
 
         return {
           ...val,
@@ -82,7 +69,6 @@ const transposedScale = computed({
       <u-form-field v-if="!!scale">
         <template #label>
           {{ isNumbers ? "numbers" : "chords" }}
-          <u-badge variant="outline" size="sm"> beta </u-badge>
         </template>
         <u-button variant="subtle" @click="isNumbers = !isNumbers">
           {{ isNumbers ? "123" : "ABC" }}

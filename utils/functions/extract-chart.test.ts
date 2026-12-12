@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { extractChart } from "./extract-chart";
+import { extractChart, unbracketHeadings } from "./extract-chart";
+
+describe("unbracketHeadings", () => {
+  it("unwraps headings but not lone chords", () => {
+    expect(
+      unbracketHeadings(
+        "[Verse 1]\nD\nYou were\n\n [Chorus] \n[G]\n[D]Amazing grace",
+      ),
+    ).toBe("Verse 1\nD\nYou were\n\nChorus\n[G]\n[D]Amazing grace");
+  });
+});
 
 describe("extractChart", () => {
   it("finds the chart among the page's other text", () => {

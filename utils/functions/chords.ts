@@ -26,7 +26,9 @@ export function transposeChord(chords: string, increment: number): string {
       ? chord
           .split("/")
           .map((part) =>
-            part.replace(/^[A-G][b#]?/, (note) => transposeNote(note, increment)),
+            part.replace(/^[A-G][b#]?/, (note) =>
+              transposeNote(note, increment),
+            ),
           )
           .join("/")
       : chord,
@@ -40,24 +42,50 @@ export function findChordStepIndex(chord: string): number {
   return ((Note.chroma(root) ?? 0) + 3) % 12;
 }
 
-const noteNames = [
-  ...new Set(
-    Array.from({ length: 12 }, (_, chroma) => [
-      Note.pitchClass(Note.fromMidiSharps(60 + chroma)),
-      Note.pitchClass(Note.fromMidi(60 + chroma)),
-    ]).flat(),
-  ),
+const degreeNames = [
+  "1",
+  "b2",
+  "2",
+  "b3",
+  "3",
+  "4",
+  "#4",
+  "5",
+  "b6",
+  "6",
+  "b7",
+  "7",
 ];
 
-/** Scale degree (1-7) of every note name that belongs to the major key. */
-export function getChordNumbering(scale: string) {
-  const chordNumbering: Record<string, number> = {};
-  if (!noteNames.includes(scale)) return chordNumbering;
+/** The tonic of the major key a scale is numbered from; a minor scale counts from its relative major. */
+function majorTonic(scale: string) {
+  const match = scale.trim().match(/^([A-Ga-g][b#]?)(m(?!aj)|min)?/);
+  if (!match) return null;
+  const tonic = match[1][0].toUpperCase() + match[1].slice(1);
+  return match[2] ? Key.minorKey(tonic).relativeMajor : tonic;
+}
 
-  const degrees = Key.majorKey(scale).scale.map((note) => Note.chroma(note));
-  for (const name of noteNames) {
-    const degree = degrees.indexOf(Note.chroma(name));
-    if (degree !== -1) chordNumbering[name] = degree + 1;
-  }
-  return chordNumbering;
+/**
+ * The chord in Nashville numbers for the scale, like "G7/B" in C becoming "5(7)/7".
+ * Notes outside the key get a flat or sharp degree, like Bb in C becoming "b7".
+ */
+export function numberChord(chord: string, scale: string) {
+  const tonic = majorTonic(scale);
+  const tonicChroma = tonic === null ? undefined : Note.chroma(tonic);
+  if (tonicChroma === undefined) return chord;
+
+  return chord
+    .split("/")
+    .map((part) =>
+      part.replace(
+        /^([A-G][b#]?)(\d.*)?/,
+        (_, root: string, extension?: string) => {
+          const chroma = Note.chroma(root);
+          if (chroma === undefined) return _;
+          const degree = degreeNames[(chroma - tonicChroma + 12) % 12];
+          return extension ? `${degree}(${extension})` : degree;
+        },
+      ),
+    )
+    .join("/");
 }

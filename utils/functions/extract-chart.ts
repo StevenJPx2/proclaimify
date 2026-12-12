@@ -17,6 +17,14 @@ function isInlineLine(line: string) {
   return [...line.matchAll(inline)].some((m) => isChord(m[1]));
 }
 
+/** Takes section headings out of their brackets, "[Verse 1]" becoming "Verse 1". */
+export function unbracketHeadings(chart: string) {
+  return chart.replace(
+    /^[ \t]*\[([^\]\n]+)\][ \t]*$/gm,
+    (line, name: string) => (isChord(name.trim()) ? line : name.trim()),
+  );
+}
+
 /** Finds the chord chart in a page's visible text: the longest stretch dense in chord lines. */
 export function extractChart(pageText: string) {
   const lines = pageText
