@@ -3,6 +3,7 @@ import {
   unbracketHeadings,
 } from "../../utils/functions/extract-chart";
 import { joinChartSyllables } from "../../utils/functions/join-syllables";
+import { worshipTogetherChart } from "../../utils/functions/worship-together-chart";
 
 interface Env {
   ASSETS: Fetcher;
@@ -192,6 +193,34 @@ async function pageText(env: Env, url: string, browser?: "kitesurf") {
   return { title: title as string, body: body as string };
 }
 
+/** Worship Together is behind a bot wall, so read its chord markup in a browser. */
+async function importWorshipTogether(env: Env, url: string): Promise<Song> {
+  const response = await env.BROWSER.quickAction("scrape", {
+    url,
+    elements: [
+      { selector: "title" },
+      { selector: "h1" },
+      { selector: ".chord-pro-disp .chord-pro-line" },
+    ],
+    gotoOptions: { waitUntil: "networkidle2" },
+  });
+  const json: any = await response.json();
+  const [pageTitle, heading, lines] = (json.result ?? json.results ?? json).map(
+    (r: any) => r.results ?? [],
+  );
+  const chart = worshipTogetherChart(lines.map((l: any) => l.html as string));
+  if (!chart) throw new Error("Couldn't find chords on that page");
+
+  // Page titles read "Goodness Of God - Bethel | Worship Together".
+  const artist =
+    (pageTitle[0]?.text as string | undefined)
+      ?.replace(/\s*\|\s*Worship Together\s*$/, "")
+      .split(/\s+[-–]\s+/)
+      .at(-1) ?? "";
+
+  return { title: heading[0]?.text?.trim() ?? "", artist, chart };
+}
+
 /** Any other site: load it in a browser and find the chord chart in its text. */
 async function importPage(env: Env, url: string): Promise<Song> {
   for (const browser of [undefined, "kitesurf"] as const) {
@@ -219,7 +248,9 @@ async function api(env: Env, pathname: string, searchParams: URLSearchParams) {
     /(^|\.)ultimate-guitar\.com$/.test(url.hostname) &&
     url.pathname.startsWith("/tab/")
       ? await importUltimateGuitar(env, url.href)
-      : await importPage(env, url.href);
+      : /(^|\.)worshiptogether\.com$/.test(url.hostname)
+        ? await importWorshipTogether(env, url.href)
+        : await importPage(env, url.href);
 
   return {
     ...song,
@@ -229,6 +260,8 @@ async function api(env: Env, pathname: string, searchParams: URLSearchParams) {
 
 /** Ultimate Guitar can take seconds to reach, so keep answers for a day. */
 const cacheSeconds = 60 * 60 * 24;
+/** Bump when chart cleanup changes, so cached imports aren't served stale. */
+const cacheVersion = "2";
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
@@ -240,6 +273,7 @@ export default {
     const key = new URL(request.url);
     const q = searchParams.get("q");
     if (q) key.searchParams.set("q", q.trim().toLowerCase());
+    key.searchParams.set("v", cacheVersion);
     const cached = await caches.default.match(key.href);
     if (cached) return cached;
 

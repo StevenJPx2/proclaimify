@@ -10,9 +10,13 @@ export default <ChordLyricFormat>{
     const testLineForChords = chordTokens;
 
     for (let lineNumber = 0; lineNumber < lyrics.length; lineNumber++) {
-      const line = lyrics[lineNumber];
+      const line = lyrics[lineNumber] ?? "";
 
-      if (!line) continue;
+      // Blank lines separate sections; keep them.
+      if (line.trim() === "") {
+        encodedLyrics.push([{ lyrics: ["", ""] }]);
+        continue;
+      }
 
       const prospectiveChords = testLineForChords(line);
 
@@ -26,11 +30,13 @@ export default <ChordLyricFormat>{
       let prospectiveLyric = "";
 
       if (lineNumber < lyrics.length - 1) {
-        const nextLine = lyrics[lineNumber + 1];
+        const nextLine = lyrics[lineNumber + 1] ?? "";
 
-        if (!nextLine) continue;
-
-        if (testLineForChords(nextLine) || songSectionRegex.test(nextLine)) {
+        if (
+          nextLine.trim() === "" ||
+          testLineForChords(nextLine) ||
+          songSectionRegex.test(nextLine)
+        ) {
           encodedLyrics[lastLyricPos()]?.push({
             lyrics: ["", ""],
             chord: line,
