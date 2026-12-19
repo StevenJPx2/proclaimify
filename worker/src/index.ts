@@ -96,6 +96,8 @@ async function mobileApi(path: string) {
       "X-UG-API-KEY": key,
     },
   });
+  // The app API answers a search with no matches with 404.
+  if (response.status === 404) return {};
   if (!response.ok) throw new Error(`UG app API HTTP ${response.status}`);
 
   return response.json<any>();
