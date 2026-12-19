@@ -29,17 +29,51 @@ const decode = (text: string) =>
   text.replace(/&(amp|lt|gt|quot|#0?39|nbsp);/g, (_, e) => entities[e]);
 
 /** Ultimate Guitar puts each page's data as JSON in a js-store element. */
-async function ultimateGuitarData(url: string) {
-  const html = await (
-    await fetch(url, { headers: { "User-Agent": userAgent } })
-  ).text();
+async function fetchedStore(url: string) {
+  const response = await fetch(url, { headers: { "User-Agent": userAgent } });
+  const html = await response.text();
   const store = html.match(/class="js-store" data-content="([^"]*)"/)?.[1];
-  if (!store) throw new Error("Ultimate Guitar did not return the page");
-  return JSON.parse(decode(store)).store.page.data;
+
+  return { status: response.status, store: store && decode(store) };
 }
 
-async function search(query: string) {
+/** Ultimate Guitar blocks plain fetches from Workers, so load it in a browser. */
+async function renderedStore(env: Env, url: string, browser?: "kitesurf") {
+  const response = await env.BROWSER.quickAction("scrape", {
+    url,
+    elements: [{ selector: ".js-store" }],
+    // The page's own scripts remove js-store once they've read it.
+    rejectResourceTypes: ["script"],
+    ...(browser && { browser }),
+  });
+  const json: any = await response.json();
+  const [element] = (json.result ?? json.results ?? json)[0]?.results ?? [];
+
+  return element?.attributes?.find((a: any) => a.name === "data-content")
+    ?.value as string | undefined;
+}
+
+async function ultimateGuitarData(env: Env, url: string) {
+  const fetched = await fetchedStore(url);
+  let store = fetched.store;
+
+  for (const browser of [undefined, "kitesurf"] as const) {
+    if (store) break;
+    store = await renderedStore(env, url, browser).catch(() => undefined);
+  }
+
+  if (!store) {
+    throw new Error(
+      `Ultimate Guitar did not return the page (HTTP ${fetched.status})`,
+    );
+  }
+
+  return JSON.parse(store).store.page.data;
+}
+
+async function search(env: Env, query: string) {
   const data = await ultimateGuitarData(
+    env,
     `https://www.ultimate-guitar.com/search.php?search_type=title&value=${encodeURIComponent(query)}`,
   );
   return (data.results ?? [])
@@ -53,8 +87,8 @@ async function search(query: string) {
     }));
 }
 
-async function importUltimateGuitar(url: string): Promise<Song> {
-  const data = await ultimateGuitarData(url);
+async function importUltimateGuitar(env: Env, url: string): Promise<Song> {
+  const data = await ultimateGuitarData(env, url);
   const content = (data.tab_view.wiki_tab.content as string)
     .replace(/\[\/?(ch|tab)\]/g, "")
     .replace(/\r/g, "");
@@ -101,14 +135,14 @@ export default {
     const { pathname, searchParams } = new URL(request.url);
     try {
       if (pathname === "/api/search") {
-        return Response.json(await search(searchParams.get("q") ?? ""));
+        return Response.json(await search(env, searchParams.get("q") ?? ""));
       }
       if (pathname === "/api/import") {
         const url = new URL(searchParams.get("url") ?? "");
         const song =
           /(^|\.)ultimate-guitar\.com$/.test(url.hostname) &&
           url.pathname.startsWith("/tab/")
-            ? await importUltimateGuitar(url.href)
+            ? await importUltimateGuitar(env, url.href)
             : await importPage(env, url.href);
         return Response.json({
           ...song,

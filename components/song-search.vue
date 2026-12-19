@@ -27,7 +27,9 @@ async function run<T>(task: () => Promise<T>) {
   try {
     return await task();
   } catch (error) {
-    toast.add({ color: "error", title: (error as Error).message });
+    const message = (error as Error).message;
+    // Live search can fail on every pause in typing; show one toast, not a pile.
+    toast.add({ id: message, color: "error", title: message });
   } finally {
     loading.value = false;
   }
