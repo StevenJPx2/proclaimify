@@ -71,30 +71,107 @@ async function ultimateGuitarData(env: Env, url: string) {
   return JSON.parse(store).store.page.data;
 }
 
-async function search(env: Env, query: string) {
+/**
+ * Ultimate Guitar's Android app API answers in JSON without the bot check the
+ * website has. It's unofficial: the key is the app's MD5 of a random device id,
+ * the UTC date and hour, and "createLog()".
+ */
+async function mobileApi(path: string) {
+  const device = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+  const now = new Date();
+  const hour = `${now.toISOString().slice(0, 10)}:${now.getUTCHours()}`;
+  const digest = await crypto.subtle.digest(
+    "MD5",
+    new TextEncoder().encode(`${device}${hour}createLog()`),
+  );
+  const key = [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+  const response = await fetch(`https://api.ultimate-guitar.com/api/v1/${path}`, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": "UGT_ANDROID/7.4.4 (Pixel 7; Android 14)",
+      "X-UG-CLIENT-ID": device,
+      "X-UG-API-KEY": key,
+    },
+  });
+  if (!response.ok) throw new Error(`UG app API HTTP ${response.status}`);
+
+  return response.json<any>();
+}
+
+const slug = (text: string) =>
+  text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+type Result = {
+  title: string;
+  artist: string;
+  rating: number;
+  votes: number;
+  url: string;
+};
+
+const result = (r: any, url: string): Result => ({
+  title: r.song_name,
+  artist: r.artist_name,
+  rating: Math.round((r.rating ?? 0) * 10) / 10,
+  votes: r.votes ?? 0,
+  url,
+});
+
+async function mobileSearch(query: string) {
+  const data = await mobileApi(
+    `tab/search?title=${encodeURIComponent(query)}&page=1&type[]=300`,
+  );
+
+  return (data.tabs ?? [])
+    .filter((r: any) => r.type === "Chords" && r.tab_access_type === "public")
+    .map((r: any) =>
+      result(
+        r,
+        `https://tabs.ultimate-guitar.com/tab/${slug(r.artist_name)}/${slug(r.song_name)}-chords-${r.id}`,
+      ),
+    );
+}
+
+async function search(env: Env, query: string): Promise<Result[]> {
+  const fast = await mobileSearch(query).catch(() => null);
+  if (fast) return fast;
+
   const data = await ultimateGuitarData(
     env,
     `https://www.ultimate-guitar.com/search.php?search_type=title&value=${encodeURIComponent(query)}`,
   );
+
   return (data.results ?? [])
     .filter((r: any) => r.type === "Chords" && r.tab_url?.includes("/tab/"))
-    .map((r: any) => ({
-      title: r.song_name,
-      artist: r.artist_name,
-      rating: Math.round((r.rating ?? 0) * 10) / 10,
-      votes: r.votes ?? 0,
-      url: r.tab_url,
-    }));
+    .map((r: any) => result(r, r.tab_url));
+}
+
+async function ultimateGuitarTab(env: Env, url: string) {
+  const id = url.match(/-(\d+)\/?$/)?.[1];
+  const fast =
+    id &&
+    (await mobileApi(`tab/info?tab_id=${id}&tab_access_type=public`).catch(
+      () => null,
+    ));
+  if (fast?.content) return fast;
+
+  const data = await ultimateGuitarData(env, url);
+
+  return { ...data.tab, content: data.tab_view.wiki_tab.content };
 }
 
 async function importUltimateGuitar(env: Env, url: string): Promise<Song> {
-  const data = await ultimateGuitarData(env, url);
-  const content = (data.tab_view.wiki_tab.content as string)
+  const tab = await ultimateGuitarTab(env, url);
+  const content = (tab.content as string)
     .replace(/\[\/?(ch|tab)\]/g, "")
     .replace(/\r/g, "");
+
   return {
-    title: data.tab.song_name,
-    artist: data.tab.artist_name,
+    title: tab.song_name,
+    artist: tab.artist_name,
     chart: extractChart(content) ?? content,
   };
 }
@@ -130,31 +207,52 @@ async function importPage(env: Env, url: string): Promise<Song> {
   throw new Error("Couldn't find chords on that page");
 }
 
+async function api(env: Env, pathname: string, searchParams: URLSearchParams) {
+  if (pathname === "/api/search") {
+    return search(env, searchParams.get("q") ?? "");
+  }
+
+  const url = new URL(searchParams.get("url") ?? "");
+  const song =
+    /(^|\.)ultimate-guitar\.com$/.test(url.hostname) &&
+    url.pathname.startsWith("/tab/")
+      ? await importUltimateGuitar(env, url.href)
+      : await importPage(env, url.href);
+
+  return {
+    ...song,
+    chart: unbracketHeadings(joinChartSyllables(song.chart)),
+  };
+}
+
+/** Ultimate Guitar can take seconds to reach, so keep answers for a day. */
+const cacheSeconds = 60 * 60 * 24;
+
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const { pathname, searchParams } = new URL(request.url);
+    if (pathname !== "/api/search" && pathname !== "/api/import") {
+      return env.ASSETS.fetch(request);
+    }
+
+    const key = new URL(request.url);
+    const q = searchParams.get("q");
+    if (q) key.searchParams.set("q", q.trim().toLowerCase());
+    const cached = await caches.default.match(key.href);
+    if (cached) return cached;
+
     try {
-      if (pathname === "/api/search") {
-        return Response.json(await search(env, searchParams.get("q") ?? ""));
-      }
-      if (pathname === "/api/import") {
-        const url = new URL(searchParams.get("url") ?? "");
-        const song =
-          /(^|\.)ultimate-guitar\.com$/.test(url.hostname) &&
-          url.pathname.startsWith("/tab/")
-            ? await importUltimateGuitar(env, url.href)
-            : await importPage(env, url.href);
-        return Response.json({
-          ...song,
-          chart: unbracketHeadings(joinChartSyllables(song.chart)),
-        });
-      }
+      const response = Response.json(await api(env, pathname, searchParams), {
+        headers: { "Cache-Control": `s-maxage=${cacheSeconds}` },
+      });
+      ctx.waitUntil(caches.default.put(key.href, response.clone()));
+
+      return response;
     } catch (error) {
       return Response.json(
         { error: (error as Error).message },
         { status: 502 },
       );
     }
-    return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
